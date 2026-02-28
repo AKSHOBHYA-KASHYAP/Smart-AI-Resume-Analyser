@@ -44,12 +44,26 @@ class ResumeParser:
             return ""
             
     def extract_text(self, file):
-        # Reset file pointer to beginning
-        file.seek(0)
+        # Reset file pointer to beginning if supported
+        if hasattr(file, 'seek'):
+            try:
+                file.seek(0)
+            except (OSError, IOError):
+                # If seek fails, continue anyway
+                pass
         
-        if file.name.endswith('.pdf'):
+        # Get file name safely
+        file_name = None
+        if hasattr(file, 'name'):
+            file_name = file.name
+        elif hasattr(file, 'filename'):
+            file_name = file.filename
+        else:
+            return ""
+        
+        if file_name.endswith('.pdf'):
             return self.extract_text_from_pdf(file)
-        elif file.name.endswith('.docx'):
+        elif file_name.endswith('.docx'):
             return self.extract_text_from_docx(file)
         else:
             return ""

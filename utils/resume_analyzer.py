@@ -127,7 +127,12 @@ class ResumeAnalyzer:
             if hasattr(file, 'read'):
                 # If it's already a file-like object, read it
                 file_content = file.read()
-                file.seek(0)  # Reset file pointer
+                # Reset file pointer only if supported
+                if hasattr(file, 'seek'):
+                    try:
+                        file.seek(0)
+                    except (OSError, IOError):
+                        pass
             else:
                 # If it's already bytes
                 file_content = file
@@ -148,7 +153,17 @@ class ResumeAnalyzer:
         """Extract text from a DOCX file"""
         try:
             from docx import Document
-            doc = Document(docx_file)
+            import io
+            
+            # Handle file-like objects
+            if hasattr(docx_file, 'read'):
+                file_content = docx_file.read()
+                # Use BytesIO for file-like objects
+                doc = Document(io.BytesIO(file_content))
+            else:
+                # If it's a file path or bytes
+                doc = Document(docx_file)
+            
             full_text = []
             for paragraph in doc.paragraphs:
                 full_text.append(paragraph.text)

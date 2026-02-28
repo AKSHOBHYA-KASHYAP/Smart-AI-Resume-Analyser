@@ -35,7 +35,6 @@ import plotly.express as px
 import pandas as pd
 import json
 import streamlit as st
-import datetime
 
 # Set page config at the very beginning
 st.set_page_config(
@@ -500,8 +499,25 @@ class ResumeApp:
 
     def load_image(self, image_name):
         """Load image from static directory"""
+        import os
         try:
-            image_path = f"c:/Users/shree/Downloads/smart-resume-ai/{image_name}"
+            # Try multiple possible paths for the image
+            possible_paths = [
+                os.path.join("assets", image_name),
+                os.path.join(os.path.dirname(__file__), "assets", image_name),
+                image_name
+            ]
+            
+            image_path = None
+            for path in possible_paths:
+                if os.path.exists(path):
+                    image_path = path
+                    break
+            
+            if not image_path:
+                print(f"Image not found: {image_name}")
+                return None
+                
             with open(image_path, "rb") as f:
                 image_bytes = f.read()
             encoded = base64.b64encode(image_bytes).decode()
@@ -574,9 +590,9 @@ class ResumeApp:
             try:
                 # Extract text from resume
                 if uploaded_file.type == "application/pdf":
-                    resume_text = extract_text_from_pdf(uploaded_file)
+                    resume_text = self.ai_analyzer.extract_text_from_pdf(uploaded_file)
                 else:
-                    resume_text = extract_text_from_docx(uploaded_file)
+                    resume_text = self.ai_analyzer.extract_text_from_docx(uploaded_file)
 
                 # Store resume data
                 st.session_state.resume_data = {
@@ -898,15 +914,10 @@ class ResumeApp:
         if st.button("Generate Resume 📄", type="primary"):
             print("Validating form data...")
             print(f"Session state form data: {st.session_state.form_data}")
-            print(
-    f"Email input value: {
-        st.session_state.get(
-            'email_input',
-             '')}")
+            st.write(f"Email input value: {st.session_state.get('email', '')}")
 
             # Get the current values from form
-            current_name = st.session_state.form_data['personal_info']['full_name'].strip(
-            )
+            current_name = st.session_state.form_data['personal_info']['full_name'].strip()
             current_email = st.session_state.email_input if 'email_input' in st.session_state else ''
 
             print(f"Current name: {current_name}")
@@ -961,16 +972,12 @@ class ResumeApp:
                             st.download_button(
                                 label="Download Resume 📥",
                                 data=resume_buffer,
-                                file_name=f"{
-    current_name.replace(
-        ' ', '_')}_resume.docx",
+                                file_name=f"{current_name.replace(' ', '_')}_resume.docx",
                                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                                 on_click=lambda: st.balloons()
                             )
                         except Exception as db_error:
-                            print(
-    f"Warning: Failed to save to database: {
-        str(db_error)}")
+                            print(f"Warning: Failed to save to database: {str(db_error)}")
                             # Still allow download even if database save fails
                             st.warning(
                                 "⚠️ Resume generated but couldn't be saved to database")
@@ -981,9 +988,7 @@ class ResumeApp:
                             st.download_button(
                                 label="Download Resume 📥",
                                 data=resume_buffer,
-                                file_name=f"{
-    current_name.replace(
-        ' ', '_')}_resume.docx",
+                                file_name=f"{current_name.replace(' ', '_')}_resume.docx",
                                 mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                                 on_click=lambda: st.balloons()
                             )
@@ -1415,9 +1420,7 @@ class ResumeApp:
 
                         # Show results based on document type
                         if analysis.get('document_type') != 'resume':
-                            st.error(
-    f"⚠️ This appears to be a {
-        analysis['document_type']} document, not a resume!")
+                            st.error(f"⚠️ This appears to be a {analysis['document_type']} document, not a resume!")
                             st.warning(
                                 "Please upload a proper resume for ATS analysis.")
                             return

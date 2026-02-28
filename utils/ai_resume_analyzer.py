@@ -34,7 +34,12 @@ class AIResumeAnalyzer:
                 temp_file.write(pdf_file.getbuffer())
             elif hasattr(pdf_file, 'read'):
                 temp_file.write(pdf_file.read())
-                pdf_file.seek(0)  # Reset file pointer
+                # Reset file pointer only if it supports seeking
+                if hasattr(pdf_file, 'seek'):
+                    try:
+                        pdf_file.seek(0)
+                    except (OSError, IOError):
+                        pass
             else:
                 # If it's already bytes
                 temp_file.write(pdf_file)
@@ -167,7 +172,12 @@ class AIResumeAnalyzer:
         
         # Save the uploaded file to a temporary file
         with tempfile.NamedTemporaryFile(delete=False, suffix='.docx') as temp_file:
-            temp_file.write(docx_file.getbuffer())
+            if hasattr(docx_file, 'getbuffer'):
+                temp_file.write(docx_file.getbuffer())
+            elif hasattr(docx_file, 'read'):
+                temp_file.write(docx_file.read())
+            else:
+                temp_file.write(docx_file)
             temp_path = temp_file.name
         
         text = ""
@@ -177,8 +187,13 @@ class AIResumeAnalyzer:
                 text += para.text + "\n"
         except Exception as e:
             st.error(f"Error extracting text from DOCX: {e}")
+        finally:
+            # Ensure temp file is cleaned up
+            try:
+                os.unlink(temp_path)
+            except:
+                pass
         
-        os.unlink(temp_path)  # Clean up the temp file
         return text
     
     def analyze_resume_with_gemini(self, resume_text, job_description=None, job_role=None):
